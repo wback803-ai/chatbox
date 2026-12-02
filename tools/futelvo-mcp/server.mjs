@@ -185,8 +185,43 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
     }),
   );
 
+  const mcp = createFutelvoServer();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  await mcp.connect(transport);
+
   const httpServer = createServer(async (req, res) => {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+    const origin = req.headers.origin;
+    let normalizedOrigin;
+    if (origin !== undefined) {
+      try {
+        const parsed = new URL(origin);
+        if (["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password) normalizedOrigin = parsed.origin;
+      } catch {}
+      if (!normalizedOrigin || !allowedOrigins.has(normalizedOrigin)) {
+        res.writeHead(403, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "Forbidden origin" }));
+        return;
+      }
+      res.setHeader("access-control-allow-origin", normalizedOrigin);
+      res.setHeader("vary", "Origin");
+    }
+    if (pathname === "/mcp" && req.method === "OPTIONS") {
+      const requestedHeaders = (req.headers["access-control-request-headers"] ?? "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+      const permittedHeaders = new Set(["authorization", "content-type", "accept", "mcp-protocol-version"]);
+      if (requestedHeaders.some(header => !permittedHeaders.has(header))) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "Unsupported preflight header" }));
+        return;
+      }
+      res.writeHead(204, {
+        "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+        "access-control-allow-headers": "Authorization, Content-Type, Accept, MCP-Protocol-Version",
+        "access-control-max-age": "600",
+      });
+      res.end();
+      return;
+    }
     if (pathname === "/health" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       res.end(JSON.stringify({ status: "ok", service: "futelvo-mcp" }));
@@ -205,26 +240,7 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
       return;
     }
 
-    const origin = req.headers.origin;
-    if (origin !== undefined) {
-      let normalizedOrigin;
-      try {
-        const parsed = new URL(origin);
-        if (["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password) {
-          normalizedOrigin = parsed.origin;
-        }
-      } catch {}
-      if (!normalizedOrigin || !allowedOrigins.has(normalizedOrigin)) {
-        res.writeHead(403, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "Forbidden origin" }));
-        return;
-      }
-    }
-
     try {
-      const mcp = createFutelvoServer();
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-      await mcp.connect(transport);
       await transport.handleRequest(req, res);
     } catch {
       if (!res.headersSent) {
