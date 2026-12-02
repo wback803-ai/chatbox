@@ -106,9 +106,49 @@ try {
   });
   assert.match(brand.result?.content?.[0]?.text ?? "", /"project": "YITF"/);
 
-  const traversal = await postRpc({
+  const rules = await postRpc({
     jsonrpc: "2.0",
     id: 4,
+    method: "tools/call",
+    params: { name: "yitf_get_platform_rules", arguments: { platform: "youtube" } }
+  });
+  assert.match(rules.result?.content?.[0]?.text ?? "", /YouTube rules/);
+
+  const records = await postRpc({
+    jsonrpc: "2.0",
+    id: 5,
+    method: "tools/call",
+    params: { name: "yitf_list_content", arguments: { area: "rules" } }
+  });
+  assert.match(records.result?.content?.[0]?.text ?? "", /rules\/youtube\.md/);
+
+  const content = await postRpc({
+    jsonrpc: "2.0",
+    id: 6,
+    method: "tools/call",
+    params: { name: "yitf_get_content", arguments: { path: "rules/youtube.md" } }
+  });
+  assert.match(content.result?.content?.[0]?.text ?? "", /YouTube rules/);
+
+  const search = await postRpc({
+    jsonrpc: "2.0",
+    id: 7,
+    method: "tools/call",
+    params: { name: "yitf_search_content", arguments: { query: "YouTube rules" } }
+  });
+  assert.match(search.result?.content?.[0]?.text ?? "", /rules\/youtube\.md/);
+
+  const matrix = await postRpc({
+    jsonrpc: "2.0",
+    id: 8,
+    method: "tools/call",
+    params: { name: "yitf_get_posting_matrix", arguments: { format: "short" } }
+  });
+  assert.match(matrix.result?.content?.[0]?.text ?? "", /"format": "short"/);
+
+  const traversal = await postRpc({
+    jsonrpc: "2.0",
+    id: 9,
     method: "tools/call",
     params: { name: "yitf_get_content", arguments: { path: "../package.json" } }
   });
