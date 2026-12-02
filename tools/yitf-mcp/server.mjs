@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { readFile, readdir, realpath } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -32,7 +32,7 @@ const server = new McpServer({name:"yitf-mcp",version:"0.1.0"});
 server.tool("yitf_get_brand","Return the fixed identity of the YITF project.",{},async()=>({content:[{type:"text",text:JSON.stringify({project:"YITF",meaning:"YouTube • Instagram • TikTok • Facebook",mode:"multi-platform social publishing project",principle:"platform-specific packaging; shared source asset",publishing:"read-only until explicit publishing integrations are approved"},null,2)}]}));
 server.tool("yitf_get_platform_rules","Read current platform-specific rules.",{platform:z.enum(["youtube","instagram","tiktok","facebook"]).optional()},async({platform})=>{
   const targets=platform?[platform]:["youtube","instagram","tiktok","facebook"]; const result={};
-  for(const p of targets){try{result[p]=await readFile(await safePath(path.join("rules",p+".md")),"utf8")}catch{result[p]="No platform rule file exists yet.";}}
+  for(const p of targets){try{result[p]=await readMarkdown(await safePath(path.join("rules",p+".md")))}catch{result[p]="No platform rule file exists yet.";}}
   return {content:[{type:"text",text:JSON.stringify(result,null,2)}]};
 });
 server.tool("yitf_list_content","List Markdown content records.",{area:z.enum(["content","captions","hashtags","analytics"]).optional()},async({area})=>{
@@ -40,10 +40,10 @@ server.tool("yitf_list_content","List Markdown content records.",{area:z.enum(["
   for(const a of areas){try{files.push(...(await walk(await safePath(a))).map(f=>path.relative(rootPath,f).split(path.sep).join("/")));}catch{}}
   return {content:[{type:"text",text:files.sort().join("\n")||"No Markdown records found."}]};
 });
-server.tool("yitf_get_content","Read one approved YITF Markdown record.",{path:z.string().min(1)},async({path:relativePath})=>({content:[{type:"text",text:await readFile(await safePath(relativePath),"utf8")}]}));
+server.tool("yitf_get_content","Read one approved YITF Markdown record.",{path:z.string().min(1)},async({path:relativePath})=>({content:[{type:"text",text:await readMarkdown(await safePath(relativePath))}]}));
 server.tool("yitf_search_content","Search approved YITF Markdown records.",{query:z.string().min(1)},async({query})=>{
   const matches=[];
-  for(const r of ["content","rules","captions","hashtags","analytics"]){let files=[];try{files=await walk(await safePath(r));}catch{} for(const file of files){const text=await readFile(file,"utf8");if(text.toLowerCase().includes(query.toLowerCase()))matches.push(path.relative(rootPath,file).split(path.sep).join("/"));}}
+  for(const r of ["content","rules","captions","hashtags","analytics"]){let files=[];try{files=await walk(await safePath(r));}catch{} for(const file of files){const text=await readMarkdown(file);if(text.toLowerCase().includes(query.toLowerCase()))matches.push(path.relative(rootPath,file).split(path.sep).join("/"));}}
   return {content:[{type:"text",text:matches.join("\n")||"No matches found."}]};
 });
 server.tool("yitf_get_posting_matrix","Return the platform packaging matrix.",{format:z.enum(["video","short","reel","clip"]).optional()},async({format})=>{
