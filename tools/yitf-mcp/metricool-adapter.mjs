@@ -7,7 +7,7 @@ const PLATFORM_METRICS = Object.freeze({
 
 function parseMetricoolDate(value) {
   const raw = String(value);
-  if (!/^\\d{8}$/.test(raw)) throw new Error(`Invalid Metricool date: ${raw}`);
+  if (!/^\d{8}$/.test(raw)) throw new Error(`Invalid Metricool date: ${raw}`);
   return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
 }
 
