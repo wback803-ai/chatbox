@@ -29,10 +29,14 @@
 
 ## Phase 4 — analytics
 
-- [ ] Unified post ledger
-- [ ] Platform-normalized metrics
-- [ ] Per-platform performance comparison
-- [ ] Reusable weekly report
+- [x] Define unified analytics snapshot contract
+- [x] Document platform metric dictionary and provider field mapping
+- [x] Define data-quality and missing-value rules
+- [x] Specify four-platform reporting layout
+- [ ] Build and test provider adapter
+- [ ] Build unified post ledger with stable provider post IDs
+- [ ] Validate complete date coverage per platform
+- [ ] Generate reusable weekly report
 
 ## Rule
 
