@@ -26,6 +26,14 @@ const child = spawn(process.execPath, [serverPath], {
 let stderr = "";
 child.stderr.on("data", chunk => { stderr += chunk.toString(); });
 const base = `http://127.0.0.1:${port}`;
+const baseHeaders = {
+  authorization: `Bearer ${token}`,
+  "content-type": "application/json",
+  accept: "application/json, text/event-stream",
+};
+const rpc = (id, method, params = {}) => ({
+  jsonrpc: "2.0", id, method, params,
+});
 
 async function waitForHealth() {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -39,6 +47,14 @@ async function waitForHealth() {
   throw new Error(`Server did not become healthy: ${stderr}`);
 }
 
+async function postMcp({ headers = {}, body } = {}) {
+  return fetch(base + "/mcp", {
+    method: "POST",
+    headers: { ...baseHeaders, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
 try {
   const health = await waitForHealth();
   assert.equal(health.status, 200);
@@ -50,34 +66,59 @@ try {
   const badToken = await fetch(base + "/mcp", {
     method: "POST",
     headers: { authorization: "Bearer incorrect-token" },
+    body: JSON.stringify(rpc(1, "initialize")),
   });
   assert.equal(badToken.status, 401, "Invalid bearer token must be rejected");
 
-  const badOrigin = await fetch(base + "/mcp", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`,
-      origin: "https://attacker.example.test",
-    },
+  const badOrigin = await postMcp({
+    headers: { origin: "https://attacker.example.test" },
+    body: rpc(1, "initialize"),
   });
   assert.equal(badOrigin.status, 403, "Unapproved browser origin must be rejected");
 
-  const allowedOrigin = await fetch(base + "/mcp", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`,
-      origin: "https://chat.example.test",
-    },
-  });
-  assert.notEqual(allowedOrigin.status, 401);
-  assert.notEqual(allowedOrigin.status, 403);
+  const initialize = async origin => {
+    const response = await postMcp({
+      headers: origin ? { origin } : {},
+      body: rpc(1, "initialize", {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "futelvo-http-test", version: "1.0.0" },
+      }),
+    });
+    assert.equal(response.status, 200, `MCP initialize should succeed: ${await response.clone().text()}`);
+    const payload = await response.text();
+    const data = payload.includes("data: ")
+      ? payload.split("\n").find(line => line.startsWith("data: "))?.slice(6)
+      : payload;
+    const parsed = JSON.parse(data);
+    assert.equal(parsed.result?.serverInfo?.name, "futelvo");
+    return response;
+  };
 
-  const nativeClient = await fetch(base + "/mcp", {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}` },
+  await initialize("https://chat.example.test");
+  await initialize(undefined); // Native clients do not send Origin.
+
+  const listTools = await postMcp({
+    body: rpc(2, "tools/list"),
   });
-  assert.notEqual(nativeClient.status, 401);
-  assert.notEqual(nativeClient.status, 403);
+  assert.equal(listTools.status, 200);
+  const listText = await listTools.text();
+  const listData = listText.includes("data: ")
+    ? listText.split("\n").find(line => line.startsWith("data: "))?.slice(6)
+    : listText;
+  const listPayload = JSON.parse(listData);
+  const names = listPayload.result.tools.map(tool => tool.name);
+  assert.ok(names.includes("futelvo_get_brand"));
+  assert.ok(names.includes("futelvo_get_content"));
+
+  const nativeCall = await postMcp({
+    body: rpc(3, "tools/call", {
+      name: "futelvo_get_content",
+      arguments: { path: "videos/http-test.md" },
+    }),
+  });
+  assert.equal(nativeCall.status, 200);
+  assert.match(await nativeCall.text(), /Brazil vs Serbia/);
 
   const missingPath = await fetch(base + "/missing");
   assert.equal(missingPath.status, 404);
@@ -86,6 +127,7 @@ try {
   console.log("Health endpoint: PASS");
   console.log("Missing/invalid bearer token: PASS");
   console.log("Origin allowlist and native no-Origin access: PASS");
+  console.log("MCP initialize, tools/list and tools/call: PASS");
 } finally {
   child.kill("SIGTERM");
   await rm(directory, { recursive: true, force: true });
