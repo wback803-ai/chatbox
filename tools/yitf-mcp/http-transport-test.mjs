@@ -30,6 +30,7 @@ child.stderr.on("data", chunk => { logs += chunk; });
 const base = `http://127.0.0.1:${port}`;
 const headers = {
   authorization: `Bearer ${token}`,
+  origin: `http://127.0.0.1:${port}`,
   "content-type": "application/json",
   accept: "application/json, text/event-stream",
   "mcp-protocol-version": "2025-03-26"
@@ -82,6 +83,13 @@ try {
     body: "{}"
   });
   assert.equal(unauthorized.status, 401, "MCP endpoint must reject unauthenticated requests");
+
+  const forbiddenOrigin = await fetch(`${base}/mcp`, {
+    method: "POST",
+    headers: { ...headers, origin: "https://attacker.example" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "tools/list", params: {} })
+  });
+  assert.equal(forbiddenOrigin.status, 403, "MCP endpoint must reject cross-origin requests");
 
   const missingRoute = await fetch(`${base}/unknown`);
   assert.equal(missingRoute.status, 404);
