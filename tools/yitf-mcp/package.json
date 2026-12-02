@@ -1,6 +1,6 @@
 {
   "name": "yitf-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Read-only MCP server for the YITF multi-platform content project.",
@@ -12,6 +12,7 @@
     "zod": "^3.25.0"
   },
   "scripts": {
+    "start": "node server.mjs",
     "test": "node smoke-test.mjs && node analytics-adapter-test.mjs && node metricool-api-client-test.mjs"
   }
 }
