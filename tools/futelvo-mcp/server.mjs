@@ -24,11 +24,29 @@ function requireRoot() {
   return ROOT;
 }
 
+const APPROVED_READ_ROOTS = [
+  "videos",
+  "seasons",
+  "playlists",
+  "titles",
+  "descriptions",
+  "tags",
+  "thumbnails",
+  "MASTER-CONTENT-INDEX.md",
+];
+
 function safePath(relativePath) {
   const root = requireRoot();
-  const resolved = path.resolve(root, relativePath);
+  const normalized = relativePath.replaceAll("\\", "/").replace(/^\\/+/, "");
+  const resolved = path.resolve(root, normalized);
   if (resolved !== root && !resolved.startsWith(root + path.sep)) {
     throw new Error("Path escapes FUTELVO_ROOT.");
+  }
+  const allowed = APPROVED_READ_ROOTS.some((allowedRoot) =>
+    normalized === allowedRoot || normalized.startsWith(allowedRoot + "/")
+  );
+  if (!allowed) {
+    throw new Error("Path is outside the approved FUTELVO read-only areas.");
   }
   return resolved;
 }
