@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://futelvo.example/yitf/content-record.schema.json",
+  "title": "YITF Content Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "content_id",
+    "source",
+    "status",
+    "platforms"
+  ],
+  "properties": {
+    "content_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_type",
+        "file_name",
+        "rights_status"
+      ],
+      "properties": {
+        "asset_type": {
+          "enum": [
+            "video",
+            "image",
+            "carousel",
+            "text"
+          ]
+        },
+        "file_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "aspect_ratio": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "rights_status": {
+          "enum": [
+            "owned",
+            "licensed",
+            "permission_granted",
+            "unknown",
+            "restricted"
+          ]
+        },
+        "rights_notes": {
+          "type": "string"
+        }
+      }
+    },
+    "campaign": {
+      "type": "string"
+    },
+    "topic": {
+      "type": "string"
+    },
+    "audience": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "idea",
+        "draft",
+        "in_review",
+        "approved",
+        "scheduled",
+        "published",
+        "failed",
+        "archived"
+      ]
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "type": "boolean"
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "platforms": {
+      "type": "object",
+      "required": [
+        "youtube",
+        "instagram",
+        "tiktok",
+        "facebook"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "youtube": {
+          "$ref": "#/$defs/platformPost"
+        },
+        "instagram": {
+          "$ref": "#/$defs/platformPost"
+        },
+        "tiktok": {
+          "$ref": "#/$defs/platformPost"
+        },
+        "facebook": {
+          "$ref": "#/$defs/platformPost"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "platformPost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "status"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "not_prepared",
+            "draft",
+            "needs_review",
+            "approved",
+            "scheduled",
+            "published",
+            "failed",
+            "skipped"
+          ]
+        },
+        "format": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "hashtags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cover_file": {
+          "type": "string"
+        },
+        "media_file": {
+          "type": "string"
+        },
+        "scheduled_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "published_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "provider_post_id": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
