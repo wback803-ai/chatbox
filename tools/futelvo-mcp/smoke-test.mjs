@@ -105,7 +105,7 @@ try {
       arguments: { limit: 10 },
     });
     assert.equal(list.isError, false);
-    assert.match(JSON.stringify(list), /videos\\/);
+    assert.match(JSON.stringify(list), /videos\//);
 
     const content = await client.callTool({
       name: "futelvo_get_content",
@@ -121,16 +121,11 @@ try {
     assert.equal(search.isError, false);
     assert.match(JSON.stringify(search), /MASTER-CONTENT-INDEX.md/);
 
-    let blocked = false;
-    try {
-      await client.callTool({
-        name: "futelvo_get_content",
-        arguments: { path: "../package.json" },
-      });
-    } catch {
-      blocked = true;
-    }
-    assert.equal(blocked, true, "Path traversal should be rejected");
+    const traversal = await client.callTool({
+      name: "futelvo_get_content",
+      arguments: { path: "../package.json" },
+    });
+    assert.equal(traversal.isError, true, "Path traversal should be rejected");
 
     console.log("FUTELVO MCP smoke test: PASS");
     console.log(`Tools: ${toolNames.join(", ")}`);
