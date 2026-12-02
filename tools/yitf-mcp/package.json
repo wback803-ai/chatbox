@@ -12,6 +12,6 @@
     "zod": "^3.25.0"
   },
   "scripts": {
-    "test": "node smoke-test.mjs && node analytics-adapter-test.mjs"
+    "test": "node smoke-test.mjs && node analytics-adapter-test.mjs && node metricool-api-client-test.mjs"
   }
 }
