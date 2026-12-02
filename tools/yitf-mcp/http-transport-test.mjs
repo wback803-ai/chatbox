@@ -55,7 +55,7 @@ async function postRpc(body) {
   // data: fields, while retaining compatibility with JSON responses.
   if (response.headers.get("content-type")?.includes("text/event-stream")) {
     const data = responseText
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .filter(line => line.startsWith("data:"))
       .map(line => line.slice(5).trim())
       .filter(Boolean);
