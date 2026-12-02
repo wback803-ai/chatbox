@@ -8,7 +8,7 @@
 - [x] Add posting matrix
 - [x] Add real platform rule content
 - [x] Add source-content schema
-- [x] Add validation test harness (execution still pending)
+- [x] Add validation test harness and execute it in the test suite
 
 ## Phase 2 — connected accounts
 
@@ -17,7 +17,7 @@
 - [x] Verify TikTok connection via Metricool and Buffer
 - [x] Verify Facebook Page connection via Metricool and Buffer
 - [x] Record connected account references in operational notes without storing secrets
-- [ ] Add provider adapters
+- [ ] Add provider adapters for unified YITF workflows
 
 ## Phase 3 — publishing
 
@@ -34,10 +34,17 @@
 - [x] Define data-quality and missing-value rules
 - [x] Specify four-platform reporting layout
 - [x] Build and test Metricool response normalizer
-- [ ] Build live provider API adapter
+- [x] Build and mock-test a read-only Metricool analytics API client
+- [ ] Obtain an eligible provider API credential through an approved plan (currently unavailable on the Free plan; do not upgrade or incur cost without explicit approval)
+- [ ] Validate live API requests and complete date coverage per platform
 - [ ] Build unified post ledger with stable provider post IDs
-- [ ] Validate complete date coverage per platform
 - [ ] Generate reusable weekly report
+
+## Current verified limits
+
+- Metricool's Free-plan connector can be used for available analytics, but the tested period returned sparse/incomplete data. Do not treat those results as complete period totals.
+- The separate Metricool API client has only been tested with mocked HTTP responses; it has not made a live API request.
+- The YITF MCP server remains a local read-only content/rules MCP. It does not publish, schedule, edit, delete, or retry posts.
 
 ## Rule
 
