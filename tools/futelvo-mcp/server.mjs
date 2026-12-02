@@ -143,6 +143,7 @@ function createFutelvoServer() {
   }, async ({ query, limit }) => {
     const root = requireRoot();
     const matches = [];
+    const searchableFiles = ["MASTER-CONTENT-INDEX.md"];
     for (const folder of ["videos", "seasons", "playlists", "titles", "descriptions", "tags", "thumbnails"]) {
       let files = [];
       try { files = await walk(await safePath(folder)); }
@@ -160,6 +161,18 @@ function createFutelvoServer() {
         }
       }
       if (matches.length >= limit) break;
+      searchableFiles.push(...files.map(file => path.relative(root, file).split(path.sep).join("/")));
+    }
+    for (const relative of searchableFiles) {
+      if (matches.length >= limit) break;
+      const body = await readText(relative);
+      const index = body.toLowerCase().indexOf(query.toLowerCase());
+      if (index !== -1) {
+        matches.push({
+          path: relative,
+          excerpt: body.slice(Math.max(0, index - 160), Math.min(body.length, index + query.length + 240)).replace(/\\s+/g, " "),
+        });
+      }
     }
     return { content: [{ type: "text", text: JSON.stringify(matches, null, 2) }] };
   });
