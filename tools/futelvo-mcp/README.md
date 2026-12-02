@@ -21,6 +21,24 @@ This server uses the MCP TypeScript SDK already present in the Chatbox project:
 - `@modelcontextprotocol/sdk`
 - Node.js 20+
 
+## MCP smoke test
+
+The repository includes a real stdio client smoke test. It launches the MCP server as a child process, performs the MCP handshake, lists the five tools, calls each read-only capability against an isolated temporary fixture, and verifies path-traversal protection.
+
+From the Chatbox repository root:
+
+```bash
+node tools/futelvo-mcp/smoke-test.mjs
+```
+
+Or from this directory:
+
+```bash
+npm test
+```
+
+The test does not need the real FUTELVO repository and does not touch or modify user data.
+
 ## Local setup
 
 Set `FUTELVO_ROOT` to the local checkout of `wback803-ai/futelvo-youtube`.
@@ -49,4 +67,6 @@ On Windows, use an absolute path in the environment value. Keep the FUTELVO chec
 
 ## Compatibility
 
-Chatbox supports custom MCP over local stdio on desktop. The server should pass Chatbox's MCP Test before it is enabled.
+Chatbox supports custom MCP over local stdio on desktop. The server uses the v1 MCP TypeScript SDK already present in this Chatbox fork.
+
+The MCP stdio protocol uses stdout for JSON-RPC, so the server intentionally keeps diagnostic output out of stdout.
