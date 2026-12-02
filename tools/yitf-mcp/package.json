@@ -1,0 +1,17 @@
+{
+  "name": "yitf-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only MCP server for the YITF multi-platform content project.",
+  "engines": {
+    "node": ">=22.13.0 <23.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.25.0"
+  },
+  "scripts": {
+    "test": "node smoke-test.mjs"
+  }
+}
