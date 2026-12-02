@@ -7,7 +7,7 @@ import { z } from "zod";
 const root = process.env.YITF_ROOT;
 if (!root) throw new Error("YITF_ROOT is required");
 const rootPath = path.resolve(root);
-const APPROVED_ROOTS = ["content","platforms","captions","hashtags","analytics","rules","MASTER-CONTENT-INDEX.md","README.md"];
+const APPROVED_ROOTS = ["content","captions","hashtags","analytics","rules","MASTER-CONTENT-INDEX.md","README.md"];
 async function safePath(relativePath) {
   const normalized = path.normalize(relativePath);
   if (normalized.startsWith("..") || path.isAbsolute(normalized)) throw new Error("Path traversal is not allowed");
