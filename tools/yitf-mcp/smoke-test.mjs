@@ -3,23 +3,34 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-const root=await mkdtemp(path.join(tmpdir(),"yitf-"));
-for(const d of ["content","platforms","captions","hashtags","analytics"]) await mkdir(path.join(root,d));
-await writeFile(path.join(root,"platforms","youtube.md"),"# YouTube\nShorts: vertical or square, up to 3 minutes.");
-await writeFile(path.join(root,"content","sample.md"),"# Sample\nYITF smoke test content.");
-const transport=new StdioClientTransport({command:process.execPath,args:[path.resolve("tools/yitf-mcp/server.mjs")],env:{...process.env,YITF_ROOT:root}});
-const client=new Client({name:"yitf-smoke-test",version:"0.1.0"},{capabilities:{}});
+
+const root = await mkdtemp(path.join(tmpdir(), "yitf-"));
+for (const dir of ["content","platforms","captions","hashtags","analytics","rules"]) {
+  await mkdir(path.join(root, dir), {recursive:true});
+}
+await writeFile(path.join(root,"rules","youtube.md"), "# YouTube rules\nShorts up to 3 minutes.");
+await writeFile(path.join(root,"content","sample.md"), "# Sample\nYITF test record.");
+
+const transport = new StdioClientTransport({
+  command: process.execPath,
+  args: [path.resolve("tools/yitf-mcp/server.mjs")],
+  env: {...process.env, YITF_ROOT:root}
+});
+const client = new Client({name:"yitf-smoke-test",version:"0.1.0"},{capabilities:{}});
 await client.connect(transport);
-const names=(await client.listTools()).tools.map(t=>t.name).sort();
-const expected=["yitf_get_brand","yitf_get_platform_rules","yitf_list_content","yitf_get_content","yitf_search_content","yitf_get_posting_matrix"].sort();
-if(JSON.stringify(names)!==JSON.stringify(expected)) throw new Error("Tool list mismatch");
-if(!String((await client.callTool({name:"yitf_get_brand",arguments:{}})).content?.[0]?.text).includes("YITF")) throw new Error("Brand failed");
-if(!String((await client.callTool({name:"yitf_get_platform_rules",arguments:{platform:"youtube"}})).content?.[0]?.text).includes("Shorts")) throw new Error("Rules failed");
-if(!String((await client.callTool({name:"yitf_list_content",arguments:{area:"content"}})).content?.[0]?.text).includes("sample.md")) throw new Error("List failed");
-if(!String((await client.callTool({name:"yitf_get_content",arguments:{path:"content/sample.md"}})).content?.[0]?.text).includes("smoke test")) throw new Error("Read failed");
-if(!String((await client.callTool({name:"yitf_search_content",arguments:{query:"smoke test"}})).content?.[0]?.text).includes("sample.md")) throw new Error("Search failed");
-if(!String((await client.callTool({name:"yitf_get_posting_matrix",arguments:{format:"reel"}})).content?.[0]?.text).includes("instagram")) throw new Error("Matrix failed");
-let blocked=false; try{await client.callTool({name:"yitf_get_content",arguments:{path:"../package.json"}})}catch{blocked=true}
-if(!blocked) throw new Error("Traversal protection failed");
+
+const expected = ["yitf_get_brand","yitf_get_platform_rules","yitf_list_content","yitf_get_content","yitf_search_content","yitf_get_posting_matrix"].sort();
+const actual = (await client.listTools()).tools.map(t=>t.name).sort();
+if (JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("MCP tool list mismatch");
+const call = async (name,args) => client.callTool({name,arguments:args});
+if (!String((await call("yitf_get_brand",{})).content?.[0]?.text).includes("YITF")) throw new Error("Brand tool failed");
+if (!String((await call("yitf_get_platform_rules",{platform:"youtube"})).content?.[0]?.text).includes("3 minutes")) throw new Error("Platform rules tool failed");
+if (!String((await call("yitf_list_content",{area:"content"})).content?.[0]?.text).includes("sample.md")) throw new Error("List tool failed");
+if (!String((await call("yitf_get_content",{path:"content/sample.md"})).content?.[0]?.text).includes("test record")) throw new Error("Get content tool failed");
+if (!String((await call("yitf_search_content",{query:"test record"})).content?.[0]?.text).includes("sample.md")) throw new Error("Search tool failed");
+if (!String((await call("yitf_get_posting_matrix",{format:"reel"})).content?.[0]?.text).includes("instagram")) throw new Error("Posting matrix tool failed");
+let traversalBlocked = false;
+try { await call("yitf_get_content",{path:"../package.json"}); } catch { traversalBlocked = true; }
+if (!traversalBlocked) throw new Error("Path traversal was not blocked");
 await client.close();
 console.log("YITF MCP SMOKE TEST: PASS");
