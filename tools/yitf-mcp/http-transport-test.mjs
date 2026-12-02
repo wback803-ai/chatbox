@@ -21,7 +21,7 @@ await new Promise(resolve => probe.close(resolve));
 const serverFile = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const child = spawn(process.execPath, [serverFile], {
   cwd: path.dirname(serverFile),
-  env: { ...process.env, YITF_ROOT: root, YITF_TRANSPORT: "http", YITF_API_TOKEN: token, PORT: String(port) },
+  env: { ...process.env, YITF_ROOT: root, YITF_TRANSPORT: "http", YITF_API_TOKEN: token, YITF_ALLOWED_ORIGINS: `http://127.0.0.1:${port}`, PORT: String(port) },
   stdio: ["ignore", "pipe", "pipe"]
 });
 let logs = "";
