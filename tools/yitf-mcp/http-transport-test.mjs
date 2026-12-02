@@ -137,7 +137,7 @@ try {
     method: "tools/call",
     params: { name: "yitf_list_content", arguments: { area: "content" } }
   });
-  assert.match(records.result?.content?.[0]?.text ?? "", /rules\/youtube\.md/);
+  assert.match(records.result?.content?.[0]?.text ?? "", /content\/youtube\.md/);
 
   const content = await postRpc({
     jsonrpc: "2.0",
