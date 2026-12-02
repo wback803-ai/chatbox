@@ -38,8 +38,7 @@ server.tool("yitf_get_platform_rules","Read current platform-specific rules.",{p
 server.tool("yitf_list_content","List Markdown content records.",{area:z.enum(["content","captions","hashtags","analytics"]).optional()},async({area})=>{
   const areas=area?[area]:["content","captions","hashtags","analytics"]; const files=[];
   for(const a of areas){try{files.push(...(await walk(await safePath(a))).map(f=>path.relative(rootPath,f).split(path.sep).join("/")));}catch{}}
-  return {content:[{type:"text",text:files.sort().join("
-")||"No Markdown records found."}]};
+  return {content:[{type:"text",text:files.sort().join("\n")||"No Markdown records found."}]};
 });
 server.tool("yitf_get_content","Read one approved YITF Markdown record.",{path:z.string().min(1)},async({path:relativePath})=>({content:[{type:"text",text:await readFile(await safePath(relativePath),"utf8")}]}));
 server.tool("yitf_search_content","Search approved YITF Markdown records.",{query:z.string().min(1)},async({query})=>{
