@@ -44,8 +44,7 @@ server.tool("yitf_get_content","Read one approved YITF Markdown record.",{path:z
 server.tool("yitf_search_content","Search approved YITF Markdown records.",{query:z.string().min(1)},async({query})=>{
   const matches=[];
   for(const r of ["content","rules","captions","hashtags","analytics"]){let files=[];try{files=await walk(await safePath(r));}catch{} for(const file of files){const text=await readFile(file,"utf8");if(text.toLowerCase().includes(query.toLowerCase()))matches.push(path.relative(rootPath,file).split(path.sep).join("/"));}}
-  return {content:[{type:"text",text:matches.join("
-")||"No matches found."}]};
+  return {content:[{type:"text",text:matches.join("\n")||"No matches found."}]};
 });
 server.tool("yitf_get_posting_matrix","Return the platform packaging matrix.",{format:z.enum(["video","short","reel","clip"]).optional()},async({format})=>{
   const matrix={source_asset:"one master media asset",youtube:{primary:"Shorts or long-form",rule:"YouTube-native title/description/tags"},instagram:{primary:"Reel",rule:"Instagram-native caption/hashtags/cover"},tiktok:{primary:"Video",rule:"TikTok-native caption/hashtags/cover"},facebook:{primary:"Page video/Reel",rule:"Facebook-native caption/hashtags/cover"},format:format??"shared-source"};
