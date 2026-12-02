@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = await mkdtemp(path.join(tmpdir(), "yitf-"));
-for (const dir of ["content","platforms","captions","hashtags","analytics","rules"]) {
+for (const dir of ["content","captions","hashtags","analytics","rules"]) {
   await mkdir(path.join(root, dir), {recursive:true});
 }
 await writeFile(path.join(root,"rules","youtube.md"), "# YouTube rules\nShorts up to 3 minutes.");
