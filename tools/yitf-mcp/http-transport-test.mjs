@@ -49,6 +49,21 @@ async function postRpc(body) {
   const response = await fetch(`${base}/mcp`, { method: "POST", headers, body: JSON.stringify(body) });
   const responseText = await response.text();
   assert.equal(response.status, 200, `MCP status ${response.status}: ${responseText}`);
+
+  // Streamable HTTP may return a Server-Sent Events stream rather than a
+  // single application/json document. Extract the JSON-RPC payload from its
+  // data: fields, while retaining compatibility with JSON responses.
+  if (response.headers.get("content-type")?.includes("text/event-stream")) {
+    const data = responseText
+      .split(/\\r?\\n/)
+      .filter(line => line.startsWith("data:"))
+      .map(line => line.slice(5).trim())
+      .filter(Boolean);
+    assert.ok(data.length > 0, `SSE response contained no data payload: ${responseText}`);
+    const messages = data.map(payload => JSON.parse(payload));
+    return messages.find(message => message.id === body.id) ?? messages[0];
+  }
+
   return JSON.parse(responseText);
 }
 
