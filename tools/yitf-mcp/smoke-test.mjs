@@ -18,7 +18,7 @@ try {
   for (const platform of ["youtube","instagram","tiktok","facebook"]) {
     await writeFile(path.join(root,"rules",platform+".md"), `# ${platform} rules\nRule file for ${platform}.`);
   }
-  await writeFile(path.join(root,"content","sample.md"), "# Sample\nYITF test record.");
+  await writeFile(path.join(root,"content","sample.md"), "# Sample\nYITF test record.");\n  await writeFile(path.join(root,"content","private.json"), "{\\"token\\":\\"not-for-reading\\"}");
   await writeFile(path.join(outside,"secret.md"), "outside secret");
   await symlink(outside,path.join(root,"content","escape"),"dir");
 
