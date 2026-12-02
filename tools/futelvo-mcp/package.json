@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "description": "Read-only local MCP server for FUTELVO and Chatbox Work Mode",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node smoke-test.mjs"
   }
 }
