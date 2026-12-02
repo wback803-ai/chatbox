@@ -145,27 +145,22 @@ function createFutelvoServer() {
     const matches = [];
     const searchableFiles = ["MASTER-CONTENT-INDEX.md"];
     for (const folder of ["videos", "seasons", "playlists", "titles", "descriptions", "tags", "thumbnails"]) {
-      let files = [];
-      try { files = await walk(await safePath(folder)); }
-      catch (error) { if (error?.code !== "ENOENT") throw error; }
-      for (const file of files) {
-        const relative = path.relative(root, file).split(path.sep).join("/");
-        const body = await readText(relative);
-        const index = body.toLowerCase().indexOf(query.toLowerCase());
-        if (index !== -1) {
-          matches.push({
-            path: relative,
-            excerpt: body.slice(Math.max(0, index - 160), Math.min(body.length, index + query.length + 240)).replace(/\s+/g, " "),
-          });
-          if (matches.length >= limit) break;
-        }
+      try {
+        const files = await walk(await safePath(folder));
+        searchableFiles.push(...files.map(file => path.relative(root, file).split(path.sep).join("/")));
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
       }
-      if (matches.length >= limit) break;
-      searchableFiles.push(...files.map(file => path.relative(root, file).split(path.sep).join("/")));
+      if (searchableFiles.length > MAX_FILES) throw new Error("FUTELVO search file limit exceeded.");
     }
     for (const relative of searchableFiles) {
       if (matches.length >= limit) break;
-      const body = await readText(relative);
+      let body;
+      try { body = await readText(relative); }
+      catch (error) {
+        if (error?.code === "ENOENT") continue;
+        throw error;
+      }
       const index = body.toLowerCase().indexOf(query.toLowerCase());
       if (index !== -1) {
         matches.push({
