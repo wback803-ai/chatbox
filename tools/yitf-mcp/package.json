@@ -13,6 +13,6 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node smoke-test.mjs && node analytics-adapter-test.mjs && node metricool-api-client-test.mjs"
+    "test": "node smoke-test.mjs && node analytics-adapter-test.mjs && node metricool-api-client-test.mjs && node http-transport-test.mjs"
   }
 }
