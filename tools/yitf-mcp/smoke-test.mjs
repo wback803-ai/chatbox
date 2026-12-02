@@ -1,10 +1,10 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, symlink, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const root = await mkdtemp(path.join(tmpdir(), "yitf-"));
+const schema = JSON.parse(await readFile(new URL("./schemas/content-record.schema.json", import.meta.url), "utf8"));\nif (!schema.required.includes("content_id") || !schema.required.includes("platforms")) throw new Error("Content schema required fields missing");\nconst schemaPlatforms = Object.keys(schema.properties.platforms.properties).sort();\nif (JSON.stringify(schemaPlatforms) !== JSON.stringify(["facebook","instagram","tiktok","youtube"])) throw new Error("Content schema platform set mismatch");\n\nconst root = await mkdtemp(path.join(tmpdir(), "yitf-"));
 const outside = await mkdtemp(path.join(tmpdir(), "yitf-outside-"));
 try {
   for (const dir of ["content","captions","hashtags","analytics","rules"]) {
