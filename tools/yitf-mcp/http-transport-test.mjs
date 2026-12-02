@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 const token = "yitf-http-test-token-0123456789abcdef";
 const root = await mkdtemp(path.join(tmpdir(), "yitf-http-"));
 await mkdir(path.join(root, "rules"), { recursive: true });
+await mkdir(path.join(root, "content"), { recursive: true });
 await writeFile(path.join(root, "rules", "youtube.md"), "# YouTube rules\n");
+await writeFile(path.join(root, "content", "youtube.md"), "# YouTube content record\n");
 
 const probe = net.createServer();
 await new Promise((resolve, reject) => probe.listen(0, "127.0.0.1", resolve).once("error", reject));
@@ -133,7 +135,7 @@ try {
     jsonrpc: "2.0",
     id: 5,
     method: "tools/call",
-    params: { name: "yitf_list_content", arguments: { area: "rules" } }
+    params: { name: "yitf_list_content", arguments: { area: "content" } }
   });
   assert.match(records.result?.content?.[0]?.text ?? "", /rules\/youtube\.md/);
 
