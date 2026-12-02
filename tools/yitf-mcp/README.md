@@ -1,24 +1,16 @@
 # YITF MCP
 
-Read-only MCP server for the YITF project.
-
-## Scope
-
-YITF = YouTube • Instagram • TikTok • Facebook.
-
-The server starts read-only. It does not publish, delete, overwrite, or store platform credentials.
+Read-only MCP server for the YITF multi-platform content project.
 
 ## Local setup
-
 Set YITF_ROOT to the absolute path of the YITF project.
 
-Configure Chatbox Work Mode → MCP → Local (stdio):
+In Chatbox Work Mode -> MCP -> Local (stdio):
 - Command: node
 - Args: tools/yitf-mcp/server.mjs
 - Environment: YITF_ROOT=/absolute/path/to/yitf-project
 
 ## Tools
-
 - yitf_get_brand
 - yitf_get_platform_rules
 - yitf_list_content
@@ -26,11 +18,14 @@ Configure Chatbox Work Mode → MCP → Local (stdio):
 - yitf_search_content
 - yitf_get_posting_matrix
 
+## Allowed read areas
+content/, platforms/, captions/, hashtags/, analytics/, rules/, MASTER-CONTENT-INDEX.md and README.md.
+
+## Test
+From the Chatbox repository root run:
+node tools/yitf-mcp/smoke-test.mjs
+
+The smoke test launches the real stdio server and checks tool discovery, reads, search, posting matrix and traversal rejection.
+
 ## Security
-
-Only these YITF areas are readable: content/, platforms/, captions/, hashtags/, analytics/, rules/, MASTER-CONTENT-INDEX.md, README.md.
-Traversal and absolute-path access are rejected.
-
-## Compatibility
-
-The Chatbox fork currently uses the MCP TypeScript SDK v1 line, so this server follows the same v1 stdio pattern. MCP v2 now uses serveStdio, but migration is not required for this integration.
+The initial integration is read-only. No account credentials are stored and no publishing, deletion or overwrite tools are exposed.
