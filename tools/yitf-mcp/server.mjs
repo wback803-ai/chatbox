@@ -89,6 +89,26 @@ if ((process.env.YITF_TRANSPORT ?? "stdio") === "http") {
   const token = process.env.YITF_API_TOKEN;
   if (!token || token.length < 32) throw new Error("YITF_API_TOKEN must be set and at least 32 characters");
   const expected = Buffer.from(`Bearer ${token}`);
+  // Browser origins must be explicitly trusted. An empty allowlist rejects
+  // every browser Origin while still allowing native clients that omit it.
+  const allowedOrigins = new Set(
+    (process.env.YITF_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .map(value => value.trim())
+      .filter(Boolean)
+      .map(value => {
+        let parsed;
+        try { parsed = new URL(value); } catch {
+          throw new Error(`Invalid YITF_ALLOWED_ORIGINS entry: ${value}`);
+        }
+        if (!["http:", "https:"].includes(parsed.protocol) ||
+            parsed.username || parsed.password || parsed.pathname !== "/" ||
+            parsed.search || parsed.hash) {
+          throw new Error(`YITF_ALLOWED_ORIGINS entries must be bare HTTP(S) origins: ${value}`);
+        }
+        return parsed.origin;
+      })
+  );
   const httpServer = createServer(async (req, res) => {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
     if (pathname === "/health" && req.method === "GET") {
@@ -108,16 +128,17 @@ if ((process.env.YITF_TRANSPORT ?? "stdio") === "http") {
       return;
     }
 
-    // Reject browser-originated cross-site requests to mitigate DNS rebinding.
-    // Native/non-browser MCP clients may omit Origin; when present it must
-    // match the request Host and use HTTP or HTTPS.
+    // Mitigate DNS rebinding and cross-site browser access by trusting only
+    // explicitly configured browser origins. Native clients may omit Origin.
     const origin = req.headers.origin;
     if (origin !== undefined) {
-      let originUrl;
-      try { originUrl = new URL(origin); } catch {}
-      const requestHost = req.headers.host?.toLowerCase();
-      if (!originUrl || !["http:", "https:"].includes(originUrl.protocol) ||
-          !requestHost || originUrl.host.toLowerCase() !== requestHost) {
+      let normalizedOrigin;
+      try {
+        const parsed = new URL(origin);
+        if (["http:", "https:"].includes(parsed.protocol) &&
+            !parsed.username && !parsed.password) normalizedOrigin = parsed.origin;
+      } catch {}
+      if (!normalizedOrigin || !allowedOrigins.has(normalizedOrigin)) {
         res.writeHead(403, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "Forbidden origin" }));
         return;
