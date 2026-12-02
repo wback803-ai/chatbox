@@ -15,7 +15,10 @@ async function safePath(relativePath) {
   if (!APPROVED_ROOTS.includes(first)) throw new Error("Path is outside approved YITF areas");
   const full = path.resolve(rootPath, normalized);
   if (full !== rootPath && !full.startsWith(rootPath + path.sep)) throw new Error("Resolved path escapes YITF root");
-  const realRoot = await realpath(rootPath);\n  const realTarget = await realpath(full);\n  if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) throw new Error("Symlink path escapes YITF root");\n  return realTarget;
+  const realRoot = await realpath(rootPath);
+  const realTarget = await realpath(full);
+  if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) throw new Error("Symlink path escapes YITF root");
+  return realTarget;
 }
 async function walk(dir, out=[]) {
   for (const entry of await readdir(dir,{withFileTypes:true})) {
@@ -35,13 +38,15 @@ server.tool("yitf_get_platform_rules","Read current platform-specific rules.",{p
 server.tool("yitf_list_content","List Markdown content records.",{area:z.enum(["content","captions","hashtags","analytics"]).optional()},async({area})=>{
   const areas=area?[area]:["content","captions","hashtags","analytics"]; const files=[];
   for(const a of areas){try{files.push(...(await walk(await safePath(a))).map(f=>path.relative(rootPath,f).split(path.sep).join("/")));}catch{}}
-  return {content:[{type:"text",text:files.sort().join("\n")||"No Markdown records found."}]};
+  return {content:[{type:"text",text:files.sort().join("
+")||"No Markdown records found."}]};
 });
 server.tool("yitf_get_content","Read one approved YITF Markdown record.",{path:z.string().min(1)},async({path:relativePath})=>({content:[{type:"text",text:await readFile(await safePath(relativePath),"utf8")}]}));
 server.tool("yitf_search_content","Search approved YITF Markdown records.",{query:z.string().min(1)},async({query})=>{
   const matches=[];
   for(const r of ["content","rules","captions","hashtags","analytics"]){let files=[];try{files=await walk(await safePath(r));}catch{} for(const file of files){const text=await readFile(file,"utf8");if(text.toLowerCase().includes(query.toLowerCase()))matches.push(path.relative(rootPath,file).split(path.sep).join("/"));}}
-  return {content:[{type:"text",text:matches.join("\n")||"No matches found."}]};
+  return {content:[{type:"text",text:matches.join("
+")||"No matches found."}]};
 });
 server.tool("yitf_get_posting_matrix","Return the platform packaging matrix.",{format:z.enum(["video","short","reel","clip"]).optional()},async({format})=>{
   const matrix={source_asset:"one master media asset",youtube:{primary:"Shorts or long-form",rule:"YouTube-native title/description/tags"},instagram:{primary:"Reel",rule:"Instagram-native caption/hashtags/cover"},tiktok:{primary:"Video",rule:"TikTok-native caption/hashtags/cover"},facebook:{primary:"Page video/Reel",rule:"Facebook-native caption/hashtags/cover"},format:format??"shared-source"};
