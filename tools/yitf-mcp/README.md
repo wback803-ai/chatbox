@@ -28,7 +28,7 @@ Configure Chatbox Work Mode → MCP → Local (stdio):
 
 ## Security
 
-Only these YITF areas are readable: content/, platforms/, captions/, hashtags/, analytics/, MASTER-CONTENT-INDEX.md, README.md.
+Only these YITF areas are readable: content/, platforms/, captions/, hashtags/, analytics/, rules/, MASTER-CONTENT-INDEX.md, README.md.
 Traversal and absolute-path access are rejected.
 
 ## Compatibility
