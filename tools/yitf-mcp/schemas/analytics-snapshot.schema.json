@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://futelvo.example/yitf/analytics-snapshot.schema.json",
+  "title": "YITF Analytics Snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider",
+    "brand_id",
+    "account",
+    "platform",
+    "period",
+    "timezone",
+    "collected_at",
+    "metrics",
+    "data_quality"
+  ],
+  "properties": {
+    "provider": {
+      "const": "metricool"
+    },
+    "brand_id": {
+      "type": "string"
+    },
+    "account": {
+      "type": "string"
+    },
+    "platform": {
+      "enum": [
+        "youtube",
+        "instagram",
+        "tiktok",
+        "facebook"
+      ]
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "collected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "post_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "content_format": {
+      "enum": [
+        "short",
+        "video",
+        "reel",
+        "story",
+        "feed_post",
+        "page_post",
+        "unknown"
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
+      }
+    },
+    "source_metric_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "data_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "null_field_count",
+        "row_count"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "partial",
+            "empty",
+            "error"
+          ]
+        },
+        "null_field_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
