@@ -8,7 +8,12 @@ const root = process.env.YITF_ROOT;
 if (!root) throw new Error("YITF_ROOT is required");
 const rootPath = path.resolve(root);
 const APPROVED_ROOTS = ["content","captions","hashtags","analytics","rules","MASTER-CONTENT-INDEX.md","README.md"];
+const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_FILES = 500;
+const MAX_DEPTH = 8;
+
 async function safePath(relativePath) {
+  if (typeof relativePath !== "string" || relativePath.length === 0) throw new Error("A relative path is required");
   const normalized = path.normalize(relativePath);
   if (normalized.startsWith("..") || path.isAbsolute(normalized)) throw new Error("Path traversal is not allowed");
   const first = normalized.split(path.sep)[0];
@@ -20,35 +25,59 @@ async function safePath(relativePath) {
   if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) throw new Error("Symlink path escapes YITF root");
   return realTarget;
 }
-async function walk(dir, out=[]) {
-  for (const entry of await readdir(dir,{withFileTypes:true})) {
-    const full=path.join(dir,entry.name);
-    if (entry.isDirectory()) await walk(full,out);
-    else if (entry.isFile() && full.endsWith(".md")) out.push(full);
+
+async function readMarkdown(file) {
+  if (!file.endsWith(".md")) throw new Error("Only Markdown files can be read");
+  const info = await stat(file);
+  if (!info.isFile() || info.size > MAX_FILE_BYTES) throw new Error("File is not a regular Markdown file or exceeds 1 MiB");
+  return readFile(file, "utf8");
+}
+
+async function walk(dir, out = [], depth = 0) {
+  if (depth > MAX_DEPTH) throw new Error("YITF folder nesting limit exceeded");
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) await walk(full, out, depth + 1);
+    else if (entry.isFile() && full.endsWith(".md")) {
+      out.push(full);
+      if (out.length > MAX_FILES) throw new Error("YITF file listing limit exceeded");
+    }
   }
   return out;
 }
-const server = new McpServer({name:"yitf-mcp",version:"0.1.0"});
-server.tool("yitf_get_brand","Return the fixed identity of the YITF project.",{},async()=>({content:[{type:"text",text:JSON.stringify({project:"YITF",meaning:"YouTube • Instagram • TikTok • Facebook",mode:"multi-platform social publishing project",principle:"platform-specific packaging; shared source asset",publishing:"read-only until explicit publishing integrations are approved"},null,2)}]}));
-server.tool("yitf_get_platform_rules","Read current platform-specific rules.",{platform:z.enum(["youtube","instagram","tiktok","facebook"]).optional()},async({platform})=>{
-  const targets=platform?[platform]:["youtube","instagram","tiktok","facebook"]; const result={};
-  for(const p of targets){try{result[p]=await readMarkdown(await safePath(path.join("rules",p+".md")))}catch{result[p]="No platform rule file exists yet.";}}
-  return {content:[{type:"text",text:JSON.stringify(result,null,2)}]};
+
+const server = new McpServer({ name: "yitf-mcp", version: "0.1.0" });
+server.tool("yitf_get_brand", "Return the fixed identity of the YITF project.", {}, async () => ({ content: [{ type: "text", text: JSON.stringify({ project: "YITF", meaning: "YouTube • Instagram • TikTok • Facebook", mode: "multi-platform social publishing project", principle: "platform-specific packaging; shared source asset", publishing: "read-only until explicit publishing integrations are approved" }, null, 2) }] }));
+server.tool("yitf_get_platform_rules", "Read current platform-specific rules.", { platform: z.enum(["youtube","instagram","tiktok","facebook"]).optional() }, async ({ platform }) => {
+  const targets = platform ? [platform] : ["youtube","instagram","tiktok","facebook"];
+  const result = {};
+  for (const p of targets) {
+    try { result[p] = await readMarkdown(await safePath(path.join("rules", p + ".md"))); }
+    catch { result[p] = "No platform rule file exists yet."; }
+  }
+  return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
 });
-server.tool("yitf_list_content","List Markdown content records.",{area:z.enum(["content","captions","hashtags","analytics"]).optional()},async({area})=>{
-  const areas=area?[area]:["content","captions","hashtags","analytics"]; const files=[];
-  for(const a of areas){try{files.push(...(await walk(await safePath(a))).map(f=>path.relative(rootPath,f).split(path.sep).join("/")));}catch{}}
-  return {content:[{type:"text",text:files.sort().join("\n")||"No Markdown records found."}]};
+server.tool("yitf_list_content", "List Markdown content records.", { area: z.enum(["content","captions","hashtags","analytics"]).optional() }, async ({ area }) => {
+  const areas = area ? [area] : ["content","captions","hashtags","analytics"];
+  const files = [];
+  for (const a of areas) { try { files.push(...(await walk(await safePath(a))).map(f => path.relative(rootPath, f).split(path.sep).join("/"))); } catch {} }
+  return { content: [{ type: "text", text: files.sort().join("\n") || "No Markdown records found." }] };
 });
-server.tool("yitf_get_content","Read one approved YITF Markdown record.",{path:z.string().min(1)},async({path:relativePath})=>({content:[{type:"text",text:await readMarkdown(await safePath(relativePath))}]}));
-server.tool("yitf_search_content","Search approved YITF Markdown records.",{query:z.string().min(1)},async({query})=>{
-  const matches=[];
-  for(const r of ["content","rules","captions","hashtags","analytics"]){let files=[];try{files=await walk(await safePath(r));}catch{} for(const file of files){const text=await readMarkdown(file);if(text.toLowerCase().includes(query.toLowerCase()))matches.push(path.relative(rootPath,file).split(path.sep).join("/"));}}
-  return {content:[{type:"text",text:matches.join("\n")||"No matches found."}]};
+server.tool("yitf_get_content", "Read one approved YITF Markdown record.", { path: z.string().min(1) }, async ({ path: relativePath }) => ({ content: [{ type: "text", text: await readMarkdown(await safePath(relativePath)) }] }));
+server.tool("yitf_search_content", "Search approved YITF Markdown records.", { query: z.string().min(1) }, async ({ query }) => {
+  const matches = [];
+  for (const area of ["content","rules","captions","hashtags","analytics"]) {
+    let files = [];
+    try { files = await walk(await safePath(area)); } catch {}
+    for (const file of files) { const content = await readMarkdown(file); if (content.toLowerCase().includes(query.toLowerCase())) matches.push(path.relative(rootPath, file).split(path.sep).join("/")); }
+  }
+  return { content: [{ type: "text", text: matches.join("\n") || "No matches found." }] };
 });
-server.tool("yitf_get_posting_matrix","Return the platform packaging matrix.",{format:z.enum(["video","short","reel","clip"]).optional()},async({format})=>{
-  const matrix={source_asset:"one master media asset",youtube:{primary:"Shorts or long-form",rule:"YouTube-native title/description/tags"},instagram:{primary:"Reel",rule:"Instagram-native caption/hashtags/cover"},tiktok:{primary:"Video",rule:"TikTok-native caption/hashtags/cover"},facebook:{primary:"Page video/Reel",rule:"Facebook-native caption/hashtags/cover"},format:format??"shared-source"};
-  return {content:[{type:"text",text:JSON.stringify(matrix,null,2)}]};
+server.tool("yitf_get_posting_matrix", "Return the platform packaging matrix.", { format: z.enum(["video","short","reel","clip"]).optional() }, async ({ format }) => {
+  const matrix = { source_asset: "one master media asset", youtube: { primary: "Shorts or long-form", rule: "YouTube-native title/description/tags" }, instagram: { primary: "Reel", rule: "Instagram-native caption/hashtags/cover" }, tiktok: { primary: "Video", rule: "TikTok-native caption/hashtags/cover" }, facebook: { primary: "Page video/Reel", rule: "Facebook-native caption/hashtags/cover" }, format: format ?? "shared-source" };
+  return { content: [{ type: "text", text: JSON.stringify(matrix, null, 2) }] };
 });
-const transport=new StdioServerTransport();
+
+const transport = new StdioServerTransport();
 await server.connect(transport);
