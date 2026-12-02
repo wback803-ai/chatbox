@@ -107,6 +107,22 @@ if ((process.env.YITF_TRANSPORT ?? "stdio") === "http") {
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;
     }
+
+    // Reject browser-originated cross-site requests to mitigate DNS rebinding.
+    // Native/non-browser MCP clients may omit Origin; when present it must
+    // match the request Host and use HTTP or HTTPS.
+    const origin = req.headers.origin;
+    if (origin !== undefined) {
+      let originUrl;
+      try { originUrl = new URL(origin); } catch {}
+      const requestHost = req.headers.host?.toLowerCase();
+      if (!originUrl || !["http:", "https:"].includes(originUrl.protocol) ||
+          !requestHost || originUrl.host.toLowerCase() !== requestHost) {
+        res.writeHead(403, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "Forbidden origin" }));
+        return;
+      }
+    }
     try {
       const mcp = createYitfServer();
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
