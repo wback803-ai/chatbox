@@ -33,7 +33,8 @@
 - [x] Document platform metric dictionary and provider field mapping
 - [x] Define data-quality and missing-value rules
 - [x] Specify four-platform reporting layout
-- [ ] Build and test provider adapter
+- [x] Build and test Metricool response normalizer
+- [ ] Build live provider API adapter
 - [ ] Build unified post ledger with stable provider post IDs
 - [ ] Validate complete date coverage per platform
 - [ ] Generate reusable weekly report
