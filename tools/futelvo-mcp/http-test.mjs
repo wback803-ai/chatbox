@@ -95,10 +95,19 @@ try {
     return response;
   };
 
-  await initialize("https://chat.example.test");
+  const preflight = await fetch(base + "/mcp", {
+    method: "OPTIONS",
+    headers: {
+      origin: "https://chat.example.test",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "authorization,content-type,accept,mcp-protocol-version",
+    },
+  });
+  assert.equal(preflight.status, 204, "Allowlisted browser CORS preflight should pass");
   await initialize(undefined); // Native clients do not send Origin.
 
   const listTools = await postMcp({
+    headers: { "mcp-protocol-version": "2025-03-26" },
     body: rpc(2, "tools/list"),
   });
   assert.equal(listTools.status, 200);
@@ -112,6 +121,7 @@ try {
   assert.ok(names.includes("futelvo_get_content"));
 
   const nativeCall = await postMcp({
+    headers: { "mcp-protocol-version": "2025-03-26" },
     body: rpc(3, "tools/call", {
       name: "futelvo_get_content",
       arguments: { path: "videos/http-test.md" },
@@ -126,7 +136,7 @@ try {
   console.log("FUTELVO HTTP smoke test: PASS");
   console.log("Health endpoint: PASS");
   console.log("Missing/invalid bearer token: PASS");
-  console.log("Origin allowlist and native no-Origin access: PASS");
+  console.log("Origin allowlist, CORS preflight and native no-Origin access: PASS");
   console.log("MCP initialize, tools/list and tools/call: PASS");
 } finally {
   child.kill("SIGTERM");
