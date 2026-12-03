@@ -2,13 +2,15 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createServer } from "node:http";
+import { execFile } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
-import { readFile, readdir, realpath, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, stat, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { promisify } from "node:util";
 import path from "node:path";
 import { z } from "zod";
 
-const ROOT = process.env.FUTELVO_ROOT ? path.resolve(process.env.FUTELVO_ROOT) : null;
+const execFileAsync = promisify(execFile);
 const APPROVED_READ_ROOTS = [
   "videos", "seasons", "playlists", "titles", "descriptions", "tags",
   "thumbnails", "MASTER-CONTENT-INDEX.md",
@@ -16,6 +18,73 @@ const APPROVED_READ_ROOTS = [
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FILES = 500;
 const MAX_DEPTH = 8;
+const DEFAULT_CONTENT_REPO = "https://github.com/wback803-ai/futelvo-youtube.git";
+const DEFAULT_REMOTE_CONTENT_ROOT = "/opt/render/project/src/futelvo-youtube";
+
+async function resolveFutelvoRoot() {
+  const configuredRoot = process.env.FUTELVO_ROOT
+    ? path.resolve(process.env.FUTELVO_ROOT)
+    : null;
+
+  if (configuredRoot && existsSync(configuredRoot)) return configuredRoot;
+
+  const repoUrl = process.env.FUTELVO_CONTENT_REPO ?? "";
+  const tokenFile = process.env.FUTELVO_GITHUB_TOKEN_FILE ?? "/etc/secrets/futelvo-github-token";
+  let token = process.env.FUTELVO_GITHUB_TOKEN?.trim() ?? "";
+  if (!token && existsSync(tokenFile)) token = (await readFile(tokenFile, "utf8")).trim();
+
+  const shouldProvision = repoUrl || token;
+  if (!shouldProvision) {
+    if (configuredRoot) return configuredRoot;
+    return null;
+  }
+
+  if (!repoUrl || !token) {
+    throw new Error("Remote FUTELVO content provisioning requires FUTELVO_CONTENT_REPO and a GitHub token.");
+  }
+
+  const destination = configuredRoot ?? path.resolve(
+    process.env.FUTELVO_REMOTE_CONTENT_ROOT ?? DEFAULT_REMOTE_CONTENT_ROOT,
+  );
+
+  if (existsSync(destination)) {
+    if (existsSync(path.join(destination, ".git"))) return destination;
+    throw new Error("FUTELVO content destination exists but is not a Git repository.");
+  }
+
+  await mkdir(path.dirname(destination), { recursive: true });
+  const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+  const gitEnv = {
+    ...process.env,
+    GIT_CONFIG_COUNT: String(Number(process.env.GIT_CONFIG_COUNT ?? 0) + 1),
+    GIT_CONFIG_KEY_0: process.env.GIT_CONFIG_COUNT
+      ? process.env.GIT_CONFIG_KEY_0
+      : "http.https://github.com/.extraheader",
+    GIT_CONFIG_VALUE_0: process.env.GIT_CONFIG_COUNT
+      ? process.env.GIT_CONFIG_VALUE_0
+      : `Authorization: Basic ${basic}`,
+  };
+
+  if (process.env.GIT_CONFIG_COUNT) {
+    const index = Number(process.env.GIT_CONFIG_COUNT);
+    gitEnv[`GIT_CONFIG_KEY_${index}`] = "http.https://github.com/.extraheader";
+    gitEnv[`GIT_CONFIG_VALUE_${index}`] = `Authorization: Basic ${basic}`;
+  }
+
+  try {
+    await execFileAsync(
+      "git",
+      ["clone", "--depth", "1", "--single-branch", repoUrl, destination],
+      { env: gitEnv, maxBuffer: 1024 * 1024, timeout: 120000 },
+    );
+  } catch (error) {
+    throw new Error(`Failed to provision private FUTELVO content repository (exit ${error?.code ?? "unknown"}).`);
+  }
+
+  return destination;
+}
+
+const ROOT = await resolveFutelvoRoot();
 
 function requireRoot() {
   if (!ROOT) throw new Error("FUTELVO_ROOT is not set.");
@@ -112,7 +181,6 @@ function createFutelvoServer() {
     const root = requireRoot();
     const results = [];
     for (const folder of ["videos", "seasons", "playlists"]) {
-      const dir = path.join(root, folder);
       try {
         const files = await walk(await safePath(folder));
         for (const file of files) {
@@ -245,8 +313,6 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
     }
 
     try {
-      // Stateless Streamable HTTP transports are single-request transports.
-      // Build a fresh MCP server + transport for every POST /mcp request.
       const mcp = createFutelvoServer();
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       await mcp.connect(transport);
