@@ -193,10 +193,6 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
     }),
   );
 
-  const mcp = createFutelvoServer();
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  await mcp.connect(transport);
-
   const httpServer = createServer(async (req, res) => {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
     const origin = req.headers.origin;
@@ -249,8 +245,14 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
     }
 
     try {
+      // Stateless Streamable HTTP transports are single-request transports.
+      // Build a fresh MCP server + transport for every POST /mcp request.
+      const mcp = createFutelvoServer();
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      await mcp.connect(transport);
       await transport.handleRequest(req, res);
-    } catch {
+    } catch (error) {
+      console.error("FUTELVO MCP HTTP request failed:", error);
       if (!res.headersSent) {
         res.writeHead(500, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "MCP request failed" }));
