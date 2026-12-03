@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: futelvo-mcp
+    runtime: node
+    plan: free
+    branch: futelvo/remote-mcp-android-2026-12-02
+    rootDir: tools/futelvo-mcp
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: FUTELVO_TRANSPORT
+        value: http
+      - key: FUTELVO_API_TOKEN
+        generateValue: true
+      - key: FUTELVO_CONTENT_REPO
+        value: https://github.com/wback803-ai/futelvo-youtube.git
+      - key: FUTELVO_GITHUB_TOKEN_FILE
+        value: /etc/secrets/futelvo-github-token
+      - key: FUTELVO_ALLOWED_ORIGINS
+        sync: false
