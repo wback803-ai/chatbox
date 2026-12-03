@@ -88,7 +88,7 @@ try {
       name: "futelvo_get_brand",
       arguments: {},
     });
-    assert.equal(brand.isError, false);
+    assert.notEqual(brand.isError, true);
     assert.match(JSON.stringify(brand), /FUTELVO/);
     assert.match(JSON.stringify(brand), /Where Football Lives/);
 
@@ -96,7 +96,7 @@ try {
       name: "futelvo_get_rules",
       arguments: {},
     });
-    assert.equal(rules.isError, false);
+    assert.notEqual(rules.isError, true);
     assert.match(JSON.stringify(rules), /Title Rules/);
     assert.match(JSON.stringify(rules), /Thumbnail Spec/);
 
@@ -104,33 +104,28 @@ try {
       name: "futelvo_list_content",
       arguments: { limit: 10 },
     });
-    assert.equal(list.isError, false);
-    assert.match(JSON.stringify(list), /videos\\/);
+    assert.notEqual(list.isError, true);
+    assert.match(JSON.stringify(list), /videos\//);
 
     const content = await client.callTool({
       name: "futelvo_get_content",
       arguments: { path: "videos/smoke-test.md" },
     });
-    assert.equal(content.isError, false);
+    assert.notEqual(content.isError, true);
     assert.match(JSON.stringify(content), /Brazil vs Serbia/);
 
     const search = await client.callTool({
       name: "futelvo_search_content",
       arguments: { query: "World Cup", limit: 10 },
     });
-    assert.equal(search.isError, false);
+    assert.notEqual(search.isError, true);
     assert.match(JSON.stringify(search), /MASTER-CONTENT-INDEX.md/);
 
-    let blocked = false;
-    try {
-      await client.callTool({
-        name: "futelvo_get_content",
-        arguments: { path: "../package.json" },
-      });
-    } catch {
-      blocked = true;
-    }
-    assert.equal(blocked, true, "Path traversal should be rejected");
+    const traversal = await client.callTool({
+      name: "futelvo_get_content",
+      arguments: { path: "../package.json" },
+    });
+    assert.equal(traversal.isError, true, "Path traversal should be rejected");
 
     console.log("FUTELVO MCP smoke test: PASS");
     console.log(`Tools: ${toolNames.join(", ")}`);
