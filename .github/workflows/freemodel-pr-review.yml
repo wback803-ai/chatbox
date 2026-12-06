@@ -114,14 +114,14 @@ jobs:
                   raise SystemExit("FreeModel returned no choices.")
 
               message = choices[0].get("message") or {}
-          content = message.get("content")
-          if isinstance(content, list):
-              result = "\n".join(
-                  part.get("text", "") for part in content
-                  if isinstance(part, dict) and part.get("type") in ("text", "output_text")
-              )
-          else:
-              result = content or message.get("reasoning") or ""
+              content = message.get("content")
+              if isinstance(content, list):
+                  result = "\n".join(
+                      part.get("text", "") for part in content
+                      if isinstance(part, dict) and part.get("type") in ("text", "output_text")
+                  )
+              else:
+                  result = content or message.get("reasoning") or ""
 
           if not result.strip():
               safe_keys = sorted(message.keys())
