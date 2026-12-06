@@ -17,7 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Skip fork pull requests for secret safety
+        id: forkcheck
+        shell: bash
+        env:
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$PR_HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            echo "same_repo=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "same_repo=false" >> "$GITHUB_OUTPUT"
+            echo "FreeModel review skipped: fork pull requests are not reviewed because this workflow uses a repository secret."
+          fi
+
       - name: Check whether FreeModel is configured
+        if: steps.forkcheck.outputs.same_repo == 'true'
         id: keycheck
         shell: bash
         env:
@@ -31,7 +45,7 @@ jobs:
           fi
 
       - name: Request a focused review from FreeModel
-        if: steps.keycheck.outputs.configured == 'true'
+        if: steps.forkcheck.outputs.same_repo == 'true' && steps.keycheck.outputs.configured == 'true'
         id: ai
         shell: bash
         env:
@@ -127,7 +141,7 @@ jobs:
           PY
 
       - name: Publish or update the PR review comment
-        if: steps.keycheck.outputs.configured == 'true' && steps.ai.outputs.review != ''
+        if: steps.forkcheck.outputs.same_repo == 'true' && steps.keycheck.outputs.configured == 'true' && steps.ai.outputs.review != ''
         uses: actions/github-script@v7
         env:
           REVIEW_TEXT: ${{ steps.ai.outputs.review }}
