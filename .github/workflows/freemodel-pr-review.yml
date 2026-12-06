@@ -142,7 +142,7 @@ jobs:
 
       - name: Publish or update the PR review comment
         if: steps.forkcheck.outputs.same_repo == 'true' && steps.keycheck.outputs.configured == 'true' && steps.ai.outputs.review != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         env:
           REVIEW_TEXT: ${{ steps.ai.outputs.review }}
         with:
