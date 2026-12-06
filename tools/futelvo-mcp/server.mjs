@@ -28,20 +28,22 @@ async function resolveFutelvoRoot() {
 
   if (configuredRoot && existsSync(configuredRoot)) return configuredRoot;
 
-  const repoUrl = process.env.FUTELVO_CONTENT_REPO ?? "";
+  const configuredRepoUrl = process.env.FUTELVO_CONTENT_REPO?.trim() ?? "";
   const tokenFile = process.env.FUTELVO_GITHUB_TOKEN_FILE ?? "/etc/secrets/futelvo-github-token";
   let token = process.env.FUTELVO_GITHUB_TOKEN?.trim() ?? "";
   if (!token && existsSync(tokenFile)) token = (await readFile(tokenFile, "utf8")).trim();
 
-  const shouldProvision = repoUrl || token;
+  const shouldProvision = Boolean(configuredRepoUrl || token);
   if (!shouldProvision) {
     if (configuredRoot) return configuredRoot;
     return null;
   }
 
-  if (!repoUrl || !token) {
-    throw new Error("Remote FUTELVO content provisioning requires FUTELVO_CONTENT_REPO and a GitHub token.");
+  if (!token) {
+    throw new Error("Remote FUTELVO content provisioning requires a GitHub token.");
   }
+
+  const repoUrl = configuredRepoUrl || DEFAULT_CONTENT_REPO;
 
   const destination = configuredRoot ?? path.resolve(
     process.env.FUTELVO_REMOTE_CONTENT_ROOT ?? DEFAULT_REMOTE_CONTENT_ROOT,
@@ -54,22 +56,17 @@ async function resolveFutelvoRoot() {
 
   await mkdir(path.dirname(destination), { recursive: true });
   const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+  const existingGitConfigCount = Number(process.env.GIT_CONFIG_COUNT ?? 0);
+  if (!Number.isSafeInteger(existingGitConfigCount) || existingGitConfigCount < 0) {
+    throw new Error("GIT_CONFIG_COUNT must be a non-negative safe integer.");
+  }
+
   const gitEnv = {
     ...process.env,
-    GIT_CONFIG_COUNT: String(Number(process.env.GIT_CONFIG_COUNT ?? 0) + 1),
-    GIT_CONFIG_KEY_0: process.env.GIT_CONFIG_COUNT
-      ? process.env.GIT_CONFIG_KEY_0
-      : "http.https://github.com/.extraheader",
-    GIT_CONFIG_VALUE_0: process.env.GIT_CONFIG_COUNT
-      ? process.env.GIT_CONFIG_VALUE_0
-      : `Authorization: Basic ${basic}`,
+    GIT_CONFIG_COUNT: String(existingGitConfigCount + 1),
+    [`GIT_CONFIG_KEY_${existingGitConfigCount}`]: "http.https://github.com/.extraheader",
+    [`GIT_CONFIG_VALUE_${existingGitConfigCount}`]: `Authorization: Basic ${basic}`,
   };
-
-  if (process.env.GIT_CONFIG_COUNT) {
-    const index = Number(process.env.GIT_CONFIG_COUNT);
-    gitEnv[`GIT_CONFIG_KEY_${index}`] = "http.https://github.com/.extraheader";
-    gitEnv[`GIT_CONFIG_VALUE_${index}`] = `Authorization: Basic ${basic}`;
-  }
 
   try {
     await execFileAsync(
@@ -312,9 +309,9 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
       return;
     }
 
+    const mcp = createFutelvoServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     try {
-      const mcp = createFutelvoServer();
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       await mcp.connect(transport);
       await transport.handleRequest(req, res);
     } catch (error) {
@@ -323,6 +320,8 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
         res.writeHead(500, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "MCP request failed" }));
       }
+    } finally {
+      await Promise.allSettled([transport.close(), mcp.close()]);
     }
   });
 
