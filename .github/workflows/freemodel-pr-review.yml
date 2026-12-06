@@ -60,7 +60,7 @@ jobs:
           else:
               diff = diff[:18000]
               payload = {
-                  "model": "deepseek-v4.1-flash",
+                  "model": "gpt-6-luna",
                   "messages": [
                       {
                           "role": "system",
@@ -75,7 +75,7 @@ jobs:
                       },
                       {"role": "user", "content": "Review this pull request diff:\n\n" + diff},
                   ],
-                  "max_tokens": 8192,
+                  "max_tokens": 16384,
               }
 
               req = urllib.request.Request(
@@ -99,15 +99,31 @@ jobs:
               if not choices:
                   raise SystemExit("FreeModel returned no choices.")
 
-              result = choices[0].get("message", {}).get("content") or ""
-              if not result.strip():
-                  raise SystemExit("FreeModel returned an empty review.")
+              message = choices[0].get("message") or {}
+          content = message.get("content")
+          if isinstance(content, list):
+              result = "\n".join(
+                  part.get("text", "") for part in content
+                  if isinstance(part, dict) and part.get("type") in ("text", "output_text")
+              )
+          else:
+              result = content or message.get("reasoning") or ""
+
+          if not result.strip():
+              safe_keys = sorted(message.keys())
+              finish_reason = choices[0].get("finish_reason")
+              raise SystemExit(
+                  f"FreeModel returned no text content; message fields={safe_keys}, "
+                  f"finish_reason={finish_reason!r}. Check model output format."
+              )
 
           result = result.replace("@", "@\u200b")
+          import uuid
+          delimiter = "FREEMODEL_" + uuid.uuid4().hex
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write("review<<FREEMODEL_REVIEW_EOF\n")
+              out.write(f"review<<{delimiter}\n")
               out.write(result.rstrip() + "\n")
-              out.write("FREEMODEL_REVIEW_EOF\n")
+              out.write(delimiter + "\n")
           PY
 
       - name: Publish or update the PR review comment
