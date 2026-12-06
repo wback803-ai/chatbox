@@ -70,6 +70,17 @@ try {
   });
   assert.equal(badToken.status, 401, "Invalid bearer token must be rejected");
 
+  const oversized = await fetch(base + "/mcp", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      "content-length": String(1024 * 1024 + 1),
+    },
+    body: "x".repeat(1024 * 1024 + 1),
+  });
+  assert.equal(oversized.status, 413, "Oversized MCP request must be rejected");
+
   const badOrigin = await postMcp({
     headers: { origin: "https://attacker.example.test" },
     body: rpc(1, "initialize"),
@@ -135,7 +146,7 @@ try {
 
   console.log("FUTELVO HTTP smoke test: PASS");
   console.log("Health endpoint: PASS");
-  console.log("Missing/invalid bearer token: PASS");
+  console.log("Missing/invalid bearer token: PASS");\n  console.log("HTTP request body limit: PASS");
   console.log("Origin allowlist, CORS preflight and native no-Origin access: PASS");
   console.log("MCP initialize, tools/list and tools/call: PASS");
 } finally {
