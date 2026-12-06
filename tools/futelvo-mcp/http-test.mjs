@@ -145,10 +145,11 @@ try {
   assert.equal(missingPath.status, 404);
 
   console.log("FUTELVO HTTP smoke test: PASS");
-  console.log("Health endpoint: PASS");
-  console.log("Missing/invalid bearer token: PASS");\n  console.log("HTTP request body limit: PASS");
-  console.log("Origin allowlist, CORS preflight and native no-Origin access: PASS");
-  console.log("MCP initialize, tools/list and tools/call: PASS");
+console.log("Health endpoint: PASS");
+console.log("Missing/invalid bearer token: PASS");
+console.log("HTTP request body limit: PASS");
+console.log("Origin allowlist, CORS preflight and native no-Origin access: PASS");
+console.log("MCP initialize, tools/list and tools/call: PASS");
 } finally {
   child.kill("SIGTERM");
   await rm(directory, { recursive: true, force: true });
