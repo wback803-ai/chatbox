@@ -9,7 +9,7 @@ import { readFile, readdir, realpath, stat, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import path from "node:path";
-import { z } from "zod";
+import { z } from "zod/v3";
 
 const execFileAsync = promisify(execFile);
 
