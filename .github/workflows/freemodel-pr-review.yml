@@ -69,6 +69,8 @@ jobs:
           with open("pr.diff", encoding="utf-8", errors="replace") as f:
               diff = f.read()
 
+          diff_truncated = len(diff) > 18000
+
           if not diff.strip():
               result = "No textual changes were found in this pull request."
           else:
@@ -129,6 +131,14 @@ jobs:
               raise SystemExit(
                   f"FreeModel returned no text content; message fields={safe_keys}, "
                   f"finish_reason={finish_reason!r}. Check model output format."
+              )
+
+          if diff_truncated:
+              result = (
+                  "**Coverage warning:** This diff exceeded 18,000 characters. "
+                  "Only the first 18,000 characters were sent to FreeModel; "
+                  "later files or hunks were not reviewed. Treat this as a partial review.\n\n"
+                  + result
               )
 
           result = result.replace("@", "@\u200b")
