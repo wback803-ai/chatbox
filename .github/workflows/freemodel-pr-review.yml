@@ -60,7 +60,7 @@ jobs:
           else:
               diff = diff[:18000]
               payload = {
-                  "model": "gpt-6-luna",
+                  "model": "deepseek-v4.1-flash",
                   "messages": [
                       {
                           "role": "system",
