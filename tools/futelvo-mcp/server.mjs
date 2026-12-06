@@ -815,6 +815,26 @@ if (
       sessionIdGenerator: undefined,
     });
 
+        let cleanupStarted = false;
+
+    const cleanup = async () => {
+      if (cleanupStarted) return;
+      cleanupStarted = true;
+
+      await Promise.allSettled([
+        transport.close(),
+        mcp.close(),
+      ]);
+    };
+
+    res.once("finish", () => {
+      void cleanup();
+    });
+
+    res.once("close", () => {
+      void cleanup();
+    });
+
     try {
       await mcp.connect(transport);
       await transport.handleRequest(req, res);
@@ -832,12 +852,9 @@ if (
         res.end(
           JSON.stringify({ error: "MCP request failed" })
         );
+      } else if (!res.writableEnded) {
+        res.end();
       }
-    } finally {
-      await Promise.allSettled([
-        transport.close(),
-        mcp.close(),
-      ]);
     }
   });
 
