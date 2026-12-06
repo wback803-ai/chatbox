@@ -17,7 +17,7 @@ const APPROVED_READ_ROOTS = [
 ];
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FILES = 500;
-const MAX_DEPTH = 8;
+const MAX_DEPTH = 8;\nconst MAX_HTTP_BODY_BYTES = 1024 * 1024;
 const DEFAULT_CONTENT_REPO = "https://github.com/wback803-ai/futelvo-youtube.git";
 const DEFAULT_REMOTE_CONTENT_ROOT = "/opt/render/project/src/futelvo-youtube";
 
@@ -44,6 +44,21 @@ async function resolveFutelvoRoot() {
   }
 
   const repoUrl = configuredRepoUrl || DEFAULT_CONTENT_REPO;
+  let parsedRepoUrl;
+  try { parsedRepoUrl = new URL(repoUrl); } catch {
+    throw new Error("FUTELVO_CONTENT_REPO must be the approved private FUTELVO repository URL.");
+  }
+  if (
+    parsedRepoUrl.protocol !== "https:" ||
+    parsedRepoUrl.hostname !== "github.com" ||
+    parsedRepoUrl.username ||
+    parsedRepoUrl.password ||
+    parsedRepoUrl.pathname !== "/wback803-ai/futelvo-youtube.git" ||
+    parsedRepoUrl.search ||
+    parsedRepoUrl.hash
+  ) {
+    throw new Error("FUTELVO_CONTENT_REPO must be exactly https://github.com/wback803-ai/futelvo-youtube.git.");
+  }
 
   const destination = configuredRoot ?? path.resolve(
     process.env.FUTELVO_REMOTE_CONTENT_ROOT ?? DEFAULT_REMOTE_CONTENT_ROOT,
@@ -64,7 +79,7 @@ async function resolveFutelvoRoot() {
   const gitEnv = {
     ...process.env,
     GIT_CONFIG_COUNT: String(existingGitConfigCount + 1),
-    [`GIT_CONFIG_KEY_${existingGitConfigCount}`]: "http.https://github.com/.extraheader",
+    [`GIT_CONFIG_KEY_${existingGitConfigCount}`]: "http.https://github.com/wback803-ai/futelvo-youtube.git.extraheader",
     [`GIT_CONFIG_VALUE_${existingGitConfigCount}`]: `Authorization: Basic ${basic}`,
   };
 
@@ -309,6 +324,21 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
       return;
     }
 
+    const declaredLength = Number(req.headers["content-length"] ?? 0);
+    if (!Number.isFinite(declaredLength) || declaredLength < 0 || declaredLength > MAX_HTTP_BODY_BYTES) {
+      res.writeHead(413, { "content-type": "application/json", "connection": "close" });
+      res.end(JSON.stringify({ error: "Request body too large" }));
+      return;
+    }
+
+    let receivedBytes = 0;
+    req.on("data", chunk => {
+      receivedBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(String(chunk));
+      if (receivedBytes > MAX_HTTP_BODY_BYTES) {
+        res.destroy(new Error("MCP request body exceeded configured limit."));
+      }
+    });
+
     const mcp = createFutelvoServer();
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     try {
@@ -327,6 +357,12 @@ if ((process.env.FUTELVO_TRANSPORT ?? "stdio") === "http") {
 
   const port = Number(process.env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be a valid TCP port.");
+  httpServer.maxHeadersCount = 100;
+  httpServer.maxHeaderSize = 16 * 1024;
+  httpServer.headersTimeout = 10_000;
+  httpServer.requestTimeout = 30_000;
+  httpServer.timeout = 35_000;
+  httpServer.keepAliveTimeout = 5_000;
   httpServer.listen(port, "0.0.0.0");
 } else {
   await createFutelvoServer().connect(new StdioServerTransport());
