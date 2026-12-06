@@ -2,10 +2,17 @@
   "name": "@futelvo/chatbox-mcp",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
-  "description": "Read-only local MCP server for FUTELVO and Chatbox Work Mode",
+  "version": "0.2.0",
+  "description": "Read-only FUTELVO MCP server for Chatbox local and remote clients",
+  "engines": {
+    "node": ">=22.13.0 <23.0.0"
+  },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node smoke-test.mjs"
+    "test": "node smoke-test.mjs && node http-test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.15.1",
+    "zod": "4.0.17"
   }
 }
